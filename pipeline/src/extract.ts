@@ -1,6 +1,6 @@
 /**
  * Stage 1: for every paired paper, split questions, crop images, attach answers.
- * Output per paper: pipeline/cache/extract/<slug>.json (+ crops in pipeline/cache/crops/<slug>/).
+ * Output per paper: pipeline/cache/extract/<slug>.json (+ crops in pipeline/cache/crops/<slug>/); for subjects other than\n * Physics the cache lives under pipeline/cache/<subject>/.
  * Cached by (pdf hashes, EXTRACT_VERSION): reruns are free unless --force or the PDFs change.
  */
 import fs from "node:fs";
@@ -11,12 +11,12 @@ import { parseAnswerKey, pdfPagesText, solutionsStartPage, type KeyResult } from
 import { PageRenderer, cropToWebp, fileHash, dHash, type CropOut } from "./crops";
 import type { PaperPair } from "./pair";
 import type { OptionLabel, Provenance } from "../../src/lib/types";
-import { CACHE } from "./paths";
+import { SUBJECT_CONFIG, subjectCache } from "./paths";
 
 export const EXTRACT_VERSION = 10;
 
 export interface RawQuestion {
-  localId: string; // e.g. ri-2026-prelim-p1-q14
+  localId: string; // e.g. ri-2026-prelim-p1-q14 (Chemistry: chem-ri-…, Biology: bio-ri-…)
   provenance: Provenance;
   split: Omit<SplitQuestion, "pieces" | "stemCrop" | "fullCrop" | "figures" | "options"> & {
     figures: { afterParagraph: number; crop: CropOut }[];
@@ -47,9 +47,9 @@ export interface PaperExtract {
 export const slugOf = (p: PaperPair) => `${p.school}-${p.year}-${p.exam}-p${p.paperNo}`.toLowerCase();
 
 export async function extractPaper(p: PaperPair, opts: { force?: boolean; expected?: number } = {}): Promise<PaperExtract> {
-  const expected = opts.expected ?? 30;
+  const expected = opts.expected ?? SUBJECT_CONFIG.mcqPaper.questions;
   const slug = slugOf(p);
-  const outJson = path.join(CACHE, "extract", `${slug}.json`);
+  const outJson = path.join(subjectCache("extract"), `${slug}.json`);
   const qpHash = fileHash(p.qp.abs);
   const answerHash = p.answer ? fileHash(p.answer.abs) : null;
   if (!opts.force && fs.existsSync(outJson)) {
@@ -74,7 +74,7 @@ export async function extractPaper(p: PaperPair, opts: { force?: boolean; expect
   const split = splitPaper(pages, expected);
   const renderer = new PageRenderer(p.qp.abs, qpHash);
   const size = (i: number) => ({ w: pages[i].w, h: pages[i].h });
-  const cropDir = path.join(CACHE, "crops", slug);
+  const cropDir = path.join(subjectCache("crops"), slug);
   fs.rmSync(cropDir, { recursive: true, force: true });
 
   const questions: RawQuestion[] = [];
@@ -97,7 +97,7 @@ export async function extractPaper(p: PaperPair, opts: { force?: boolean; expect
     const issue = keyResult.issues.find((i) => i.q === q.number);
     const { pieces: _p, stemCrop: _s, fullCrop: _f, figures: _fi, options: _o, ...rest } = q;
     questions.push({
-      localId: `${slug}-q${q.number}`,
+      localId: `${SUBJECT_CONFIG.idPrefix}${slug}-q${q.number}`,
       provenance: {
         source: p.qp.source,
         school: p.school,

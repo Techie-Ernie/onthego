@@ -3,15 +3,14 @@ import { Chivo, Chivo_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SwRegister } from "@/components/SwRegister";
 import { AppNav } from "@/components/AppNav";
-import { activeSubject } from "@/subjects";
 import "./globals.css";
 
 const chivo = Chivo({ variable: "--font-chivo", subsets: ["latin"], display: "swap" });
 const chivoMono = Chivo_Mono({ variable: "--font-chivo-mono", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: `onthego · ${activeSubject.shortName} MCQ practice`, template: "%s · onthego" },
-  description: activeSubject.tagline,
+  title: { default: "onthego · H2 Science MCQ practice", template: "%s · onthego" },
+  description: "Short, targeted H2 Physics, Chemistry and Biology MCQ practice from real JC prelim papers. Works offline.",
   applicationName: "onthego",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "onthego", statusBarStyle: "default" },

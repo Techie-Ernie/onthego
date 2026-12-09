@@ -4,7 +4,9 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { ExamType } from "../../src/lib/types";
+import type { ExamType, SubjectId } from "../../src/lib/types";
+import { SUBJECT_LIST } from "../../src/subjects/index";
+import { SUBJECT } from "./paths";
 
 export interface PaperFile {
   source: "local" | "grail";
@@ -33,13 +35,18 @@ const EXAM_RE: [RegExp, ExamType][] = [
   [/\bBT\d?\b|block test/i, "BT"],
 ];
 
+/** Subjects whose name or syllabus code appears in the path. Empty when the path does not say (then it is taken as the run's subject). */
+export function subjectsMentioned(rel: string): SubjectId[] {
+  return SUBJECT_LIST.filter((s) => s.paperHints.names.test(rel) || s.paperHints.codes.test(rel) || s.paperHints.oldCodes.test(rel)).map((s) => s.id);
+}
+
 /** "ACJC Physics" -> ACJC, "SAJC - note …" -> SAJC, "DHS Physics Prelim 2026" -> DHS */
 export function schoolFromFolder(folder: string): string {
   const m = folder.trim().match(/^([A-Za-z]{2,6})\b/);
   return (m ? m[1] : folder).toUpperCase();
 }
 
-export function classifyPath(rel: string): { file?: Omit<PaperFile, "abs" | "source">; skip?: string } {
+export function classifyPath(rel: string, subject: SubjectId = SUBJECT): { file?: Omit<PaperFile, "abs" | "source">; skip?: string } {
   const parts = rel.split(/[\\/]/);
   const name = parts[parts.length - 1];
   if (!/\.pdf$/i.test(name)) return { skip: "not a pdf" };
@@ -48,9 +55,12 @@ export function classifyPath(rel: string): { file?: Omit<PaperFile, "abs" | "sou
 
   // level: filename wins, then folder
   const tok = (t: string) => new RegExp(`(?<![A-Za-z0-9])${t}(?![A-Za-z0-9])`, "i");
-  const levelIn = (s: string) => (tok("H3").test(s) ? "H3" : tok("H1").test(s) ? "H1" : /H2|9478|9749/i.test(s) ? "H2" : null);
+  const levelIn = (s: string) => (tok("H3").test(s) ? "H3" : tok("H1").test(s) ? "H1" : /H2|9478|9749|9476|9729|9477|9744/i.test(s) ? "H2" : null);
   const level = levelIn(base) ?? levelIn(parts.slice(1, -1).join("/")) ?? levelIn(parts[0]) ?? "H2";
   if (level !== "H2") return { skip: `level ${level}` };
+  // a folder may hold several subjects: keep only this run's subject (paths that name no subject are kept)
+  const mentioned = subjectsMentioned(rel);
+  if (mentioned.length && !mentioned.includes(subject)) return { skip: `subject ${mentioned.join("/")}` };
 
   const pm = base.match(/(?<![A-Za-z0-9])(?:P|Paper\s*)([1-4])(?![0-9])/i);
   if (!pm) return { skip: "no paper number" };

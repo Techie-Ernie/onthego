@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useBank, useIndexMap, useUserData } from "@/lib/hooks";
 import { acc, analyse, insightCards, type Cell } from "@/lib/insights";
 import { Empty, Skeleton, Stat, fmtTime, pct } from "@/components/ui/controls";
-import { SECTIONS, topicName } from "@/subjects/topics";
-import { activeSubject } from "@/subjects";
-import { PACE_MS } from "@/lib/quiz/session";
+import { chapterOrder, topicName } from "@/subjects/topics";
+import { paceMs } from "@/subjects";
+import { useSubject } from "@/subjects/current";
 
-const typeName = (id: string) => activeSubject.questionTypes.find((t) => t.id === id)?.short ?? id;
 
 /** Sequential single-hue scale on the ink colour: light = low accuracy... dark = high. Text stays in ink tokens. */
 function heatStyle(c: Cell | undefined) {
@@ -18,13 +17,16 @@ function heatStyle(c: Cell | undefined) {
 }
 
 export function InsightsClient() {
+  const activeSubject = useSubject();
+  const PACE_MS = paceMs(activeSubject.id);
+  const typeName = (id: string) => activeSubject.questionTypes.find((t) => t.id === id)?.short ?? id;
   const { index, error } = useBank();
   const map = useIndexMap(index);
   const { data, error: localError } = useUserData();
   const [table, setTable] = useState(false);
 
   const r = useMemo(() => (data && index ? analyse(data.attempts, map) : null), [data, index, map]);
-  const cards = useMemo(() => (r ? insightCards(r, { chapter: (id) => topicName(id), type: (id) => activeSubject.questionTypes.find((t) => t.id === id)?.name ?? id }, PACE_MS) : []), [r]);
+  const cards = useMemo(() => (r ? insightCards(r, { chapter: (id) => topicName(id), type: (id) => activeSubject.questionTypes.find((t) => t.id === id)?.name ?? id }, PACE_MS) : []), [r, activeSubject, PACE_MS]);
   const coverage = useMemo(() => {
     if (!index || !data) return {} as Record<string, { seen: number; total: number }>;
     const m: Record<string, { seen: number; total: number }> = {};
@@ -50,7 +52,7 @@ export function InsightsClient() {
       </div>
     );
 
-  const chapterRows = SECTIONS.flatMap((s) => s.topicIds).filter((t) => r.byChapter[t]);
+  const chapterRows = chapterOrder(activeSubject.id).filter((t) => r.byChapter[t]);
   const typeCols = activeSubject.questionTypes.map((t) => t.id).filter((t) => r.byType[t]);
   const days = Array.from({ length: 28 }, (_, i) => {
     const d = new Date();
@@ -224,7 +226,7 @@ export function InsightsClient() {
       <section className="flex flex-col gap-2">
         <h2 className="label">Coverage: questions seen per chapter</h2>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {SECTIONS.flatMap((s) => s.topicIds)
+          {chapterOrder(activeSubject.id)
             .filter((t) => coverage[t])
             .map((t) => (
               <li key={t} className="flex items-center gap-3 text-[14px]">

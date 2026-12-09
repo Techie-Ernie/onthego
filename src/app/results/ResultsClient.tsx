@@ -6,7 +6,8 @@ import type { Question } from "@/lib/types";
 import { getQuestions, loadIndex } from "@/lib/bank";
 import { store } from "@/lib/store/store";
 import type { Attempt, Quiz } from "@/lib/store/schema";
-import { createQuiz, PACE_MS, scoreQuiz } from "@/lib/quiz/session";
+import { createQuiz, scoreQuiz } from "@/lib/quiz/session";
+import { paceMs, subjectConfig } from "@/subjects";
 import { QuestionView } from "@/components/question/QuestionView";
 import { Explanation } from "@/components/question/Explanation";
 import { ReportButton } from "@/components/question/ReportButton";
@@ -93,7 +94,7 @@ function Results({ id }: { id: string | null }) {
     setRetrying(true);
     setRetryError("");
     try {
-      const index = await loadIndex();
+      const index = await loadIndex(subjectConfig(quiz.config.subject).id);
       const q = await createQuiz(index, { ...quiz.config, ids, label, pool: "all", minutes: undefined, timer: "off", examPace: false }, null);
       if (q) {
         router.push(`/quiz?id=${q.id}`);
@@ -122,7 +123,7 @@ function Results({ id }: { id: string | null }) {
 
       <div className="grid grid-cols-3 gap-4">
         <Stat label="Total time" value={fmtTime(score.timeMs)} />
-        <Stat label="Per question" value={fmtTime(avg)} sub={avg > PACE_MS ? "slower than exam pace" : "within exam pace"} />
+        <Stat label="Per question" value={fmtTime(avg)} sub={avg > paceMs(quiz.config.subject) ? "slower than exam pace" : "within exam pace"} />
         <Stat label="Guessed / unsure" value={shakyIds.length} />
       </div>
 

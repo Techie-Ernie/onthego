@@ -146,10 +146,26 @@ const GREEK: Record<string, string> = {
 };
 const SYM: Record<string, string> = { "−": "-", "–": "-", "×": "\\times ", "÷": "\\div ", "±": "\\pm ", "°": "^{\\circ}", "∝": "\\propto ", "≈": "\\approx ", "≤": "\\le ", "≥": "\\ge ", "→": "\\rightarrow ", "½": "\\tfrac{1}{2}" };
 
+/** Chemistry notation: increment sign used for enthalpy changes, equilibrium and reaction arrows, standard-state symbol. */
+const CHEM_SYM: Record<string, string> = {
+  "∆": "\\Delta ",
+  "⇌": "\\rightleftharpoons ",
+  "⇄": "\\rightleftharpoons ",
+  "←": "\\leftarrow ",
+  "⟶": "\\longrightarrow ",
+  "⟵": "\\longleftarrow ",
+  "⦵": "^{\\ominus}",
+  "⊖": "^{\\ominus}",
+  "⊙": "^{\\circ}",
+  "·": "\\cdot ",
+  "•": "\\cdot ",
+};
+
 function texChar(c: Char): string {
   const ch = c.c;
   if (GREEK[ch]) return GREEK[ch] + " ";
   if (SYM[ch]) return SYM[ch];
+  if (CHEM_SYM[ch]) return CHEM_SYM[ch];
   if (/[A-Za-z]/.test(ch)) return c.italic ? ch : `\\mathrm{${ch}}`;
   if (/[{}%#&_$]/.test(ch)) return `\\${ch}`;
   if (ch === "\\") return "\\backslash ";

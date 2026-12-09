@@ -7,7 +7,8 @@ import { getQuestions, loadIndex, questionAssetUrls } from "@/lib/bank";
 import { cacheQuizAssets } from "@/lib/offline";
 import { store } from "@/lib/store/store";
 import type { Quiz, QuizAnswer } from "@/lib/store/schema";
-import { finishQuiz, PACE_MS, setAnswer } from "@/lib/quiz/session";
+import { finishQuiz, setAnswer } from "@/lib/quiz/session";
+import { paceMs, subjectConfig } from "@/subjects";
 import { QuestionView } from "@/components/question/QuestionView";
 import { Explanation } from "@/components/question/Explanation";
 import { ReportButton } from "@/components/question/ReportButton";
@@ -23,6 +24,7 @@ export function QuizClient() {
 function QuizRun({ id }: { id: string | null }) {
   const router = useRouter();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const PACE_MS = paceMs(quiz?.config.subject);
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showGrid, setShowGrid] = useState(false);
@@ -48,7 +50,8 @@ function QuizRun({ id }: { id: string | null }) {
         setError("This quiz is no longer active on this device.");
         return;
       }
-      const index = await loadIndex();
+      const subject = subjectConfig(quiz.config.subject).id;
+      const index = await loadIndex(subject);
       const [qs, marks] = await Promise.all([getQuestions(quiz.qids, index), s.listBookmarks()]);
       if (cancelled) return;
       if (!qs.length || qs.length !== quiz.qids.length || !qs[quiz.current]) {
@@ -64,7 +67,7 @@ function QuizRun({ id }: { id: string | null }) {
       setBookmarks(new Set(marks.map((b) => b.qid)));
       const ids = new Set(quiz.qids);
       const shards = new Set(index.questions.filter((entry) => ids.has(entry.id)).map((entry) => entry.shard));
-      cacheQuizAssets([...Array.from(shards, (shard) => `/bank/h2-physics/${shard}.json`), ...qs.flatMap(questionAssetUrls)]).catch(() => {});
+      cacheQuizAssets([...Array.from(shards, (shard) => `/bank/${subject}/${shard}.json`), ...qs.flatMap(questionAssetUrls)]).catch(() => {});
     })().catch(() => {
       if (!cancelled) setError("Couldn't open this quiz. If you're offline, reconnect to load its questions.");
     });

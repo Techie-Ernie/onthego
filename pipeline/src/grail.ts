@@ -2,7 +2,7 @@
  * grail-wrapper.vercel.app source (see docs/GRAIL.md).
  *
  *   npm run pipeline -- grail-index     conditional GET of data.json (allowed for all agents by robots.txt)
- *   npm run pipeline -- grail-select    offline: filter H2 Physics Paper 1 → pipeline/cache/grail/manifest.json
+ *   npm run pipeline -- grail-select    offline: filter this subject's Paper 1 (--subject) → pipeline/cache/grail/manifest[.<subject>].json
  *   npm run pipeline -- grail-fetch     download PDFs from document.grail.moe (run this yourself, see below)
  *   npm run pipeline -- grail-status    what is downloaded / missing
  *
@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { CACHE } from "./paths";
+import { CACHE, SUBJECT, SUBJECT_CONFIG } from "./paths";
 import type { ExamType } from "../../src/lib/types";
 import type { PaperFile } from "./discover";
 
@@ -78,12 +78,12 @@ export function examOf(s: string): ExamType {
   return "Other";
 }
 
-export function selectEntries(entries: GrailEntry[], minYear = 2017): { sittings: ManifestSitting[]; skipped: Record<string, number> } {
+export function selectEntries(entries: GrailEntry[], minYear = 2017, subjectName: string = SUBJECT_CONFIG.name): { sittings: ManifestSitting[]; skipped: Record<string, number> } {
   const skipped: Record<string, number> = {};
   const skip = (r: string) => (skipped[r] = (skipped[r] ?? 0) + 1);
   const map = new Map<string, ManifestSitting>();
   for (const e of entries) {
-    if (e.subject !== "H2 Physics") continue;
+    if (e.subject !== subjectName) continue;
     if (!["Exam Papers", "MYEs/CAs/Other Tests"].includes(e.doc_type ?? "")) {
       skip("doc_type");
       continue;
@@ -158,15 +158,18 @@ export async function grailIndex(): Promise<string> {
   return `index saved (${(body.length / 1e6).toFixed(1)} MB)`;
 }
 
+/** One manifest per subject (Physics keeps manifest.json); downloaded files are shared in files/. */
+const manifestFile = () => path.join(DIR, SUBJECT === "h2-physics" ? "manifest.json" : `manifest.${SUBJECT}.json`);
+
 export function grailSelect(minYear = 2017) {
   const entries = JSON.parse(fs.readFileSync(path.join(DIR, "data.json"), "utf8")) as GrailEntry[];
   const r = selectEntries(Array.isArray(entries) ? entries : (entries as { items: GrailEntry[] }).items, minYear);
-  fs.writeFileSync(path.join(DIR, "manifest.json"), JSON.stringify(r, null, 1));
+  fs.writeFileSync(manifestFile(), JSON.stringify(r, null, 1));
   return r;
 }
 
 function loadManifest(): ManifestSitting[] {
-  const f = path.join(DIR, "manifest.json");
+  const f = manifestFile();
   if (!fs.existsSync(f)) throw new Error("run grail-select first");
   return (JSON.parse(fs.readFileSync(f, "utf8")) as { sittings: ManifestSitting[] }).sittings;
 }
@@ -242,7 +245,7 @@ export function grailStatus() {
 
 /** Downloaded grail papers as PaperFiles for the normal pair/extract stages. */
 export function grailPaperFiles(): PaperFile[] {
-  if (!fs.existsSync(path.join(DIR, "manifest.json"))) return [];
+  if (!fs.existsSync(manifestFile())) return [];
   const out: PaperFile[] = [];
   for (const s of loadManifest()) {
     for (const [role, list] of [["qp", s.qp], ["key", s.key_]] as const) {

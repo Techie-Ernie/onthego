@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useBank, useSettings, useUserData } from "@/lib/hooks";
-import { createQuiz, DEFAULT_CONFIG, poolFor } from "@/lib/quiz/session";
+import { createQuiz, defaultConfig, poolFor } from "@/lib/quiz/session";
 import { effectiveLength } from "@/lib/quiz/build";
 import { store, newId } from "@/lib/store/store";
 import type { PoolMode, Preset, QuizConfig } from "@/lib/store/schema";
-import { SECTIONS, TOPIC_BY_ID } from "@/subjects/topics";
-import { activeSubject } from "@/subjects";
+import { sectionsFor, TOPIC_BY_ID } from "@/subjects/topics";
+import { useSubject } from "@/subjects/current";
 import { Chip, Section, Segmented, Skeleton } from "@/components/ui/controls";
 
 const POOLS: { value: PoolMode; label: string; hint: string }[] = [
@@ -29,6 +29,7 @@ export function BuildClient() {
 
 function BuildForm({ params }: { params: URLSearchParams }) {
   const router = useRouter();
+  const activeSubject = useSubject();
   const { index, error } = useBank();
   const { data: user, error: userError } = useUserData();
   const { settings, error: settingsError } = useSettings();
@@ -51,7 +52,7 @@ function BuildForm({ params }: { params: URLSearchParams }) {
     const length = Number(params.get("n"));
     const ids = (params.get("ids") ?? "").split(",").filter(Boolean);
     setConfig({
-      ...DEFAULT_CONFIG,
+      ...defaultConfig(activeSubject.id),
       length: Number.isSafeInteger(length) && length > 0 ? length : settings.defaultLength,
       feedback: settings.feedback,
       timer: timer && ["off", "overall", "per-question"].includes(timer) ? timer : settings.timer,
@@ -61,12 +62,12 @@ function BuildForm({ params }: { params: URLSearchParams }) {
       ...(chapters.length ? { chapters } : {}),
       ...(types.length ? { types } : {}),
     });
-  }, [settings, params]);
+  }, [settings, params, activeSubject.id]);
   useEffect(() => {
     store().listPresets().then(setPresets).catch(() => {});
   }, []);
 
-  const cfg = useMemo<QuizConfig>(() => ({ ...DEFAULT_CONFIG, ...config, minutes: timeBoxed ? config?.minutes ?? 15 : undefined }), [config, timeBoxed]);
+  const cfg = useMemo<QuizConfig>(() => ({ ...defaultConfig(activeSubject.id), ...config, minutes: timeBoxed ? config?.minutes ?? 15 : undefined }), [config, timeBoxed, activeSubject.id]);
   const pool = useMemo(() => (index ? poolFor(index, cfg, user) : []), [index, cfg, user]);
   const want = cfg.ids?.length || effectiveLength(cfg, activeSubject.mcqPaper.minutesPerQuestion);
   const n = Math.min(want, pool.length);
@@ -132,10 +133,10 @@ function BuildForm({ params }: { params: URLSearchParams }) {
         <p className="m-0 text-muted">Pick what to practise. Everything is optional.</p>
       </header>
 
-      {presets.length > 0 && (
+      {presets.some((p) => p.config.subject === activeSubject.id) && (
         <Section title="Presets">
           <div className="flex flex-wrap gap-2">
-            {presets.map((p) => (
+            {presets.filter((p) => p.config.subject === activeSubject.id).map((p) => (
               <span key={p.id} className="inline-flex max-w-full items-center">
                 <button type="button" className="chip min-w-0 wrap-anywhere text-left" disabled={busy} onClick={() => start(p.config)}>
                   {p.name}
@@ -179,7 +180,7 @@ function BuildForm({ params }: { params: URLSearchParams }) {
         }
       >
         <div className="flex flex-col gap-4">
-          {SECTIONS.map((s) => (
+          {sectionsFor(activeSubject.id).map((s) => (
             <div key={s.id} className="flex flex-col gap-2">
               <span className="text-[14px] text-ink-2">{s.name}</span>
               <div className="flex flex-wrap gap-2">

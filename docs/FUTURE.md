@@ -8,10 +8,15 @@
 
 ## H2 Chemistry and Biology
 
-- Add both subjects to `SUBJECTS` in `src/subjects/index.ts` and add `syllabus/h2-chemistry.json` and `syllabus/h2-biology.json` using the `Syllabus` shape in `src/lib/types.ts`. Give each `SubjectConfig` its own paper rules and question types, such as stoichiometry and organic mechanisms for Chemistry, and genetics and experimental data interpretation for Biology.
-- Pass the subject through discovery, pairing, extraction and `pipeline/src/build.ts`, which currently hard-codes Physics and 30-question validation. Scope extract caches, classifications, explanations, overrides and reports by subject. Check rendering with chemical notation, molecular structures and labelled biological diagrams.
-- Emit a `BankIndex` and per-topic `BankShard` files under `data/bank/<subject>/`, with crops under `public/q-assets/<subject>/`. Add subject selection in the app and carry it through quiz and review flows. In `src/lib/bank/index.ts`, key the index cache by subject and pass the index’s subject when loading shards. Keep question IDs distinct across subjects so attempts, bookmarks and review cards resolve correctly.
+Done: both subjects are in `SUBJECTS` (`src/subjects/index.ts`) with their own question types and id prefixes, `syllabus/h2-chemistry.json` (9476) and `syllabus/h2-biology.json` (9477) are built from the SEAB 2026 PDFs, the pipeline takes `--subject` and scopes every cache, data file and output by it, the app has a subject switcher, and bank loading, offline caches, progress, presets and the admin review tools are per subject. Chemistry formulae render through KaTeX mhchem. The Chemistry and Biology banks are empty until papers are ingested.
 
+Still to do:
+
+- Ingest real papers and check them: Chemistry multiple-completion questions (1, 2, 3 style), skeletal formulae and mechanism drawings, and Biology micrographs, graphs and pathway diagrams. Expect many to fall back to image mode, which is the safe default. Look at `data/ingest-report.<subject>.json` and the review queue (`/admin/review`, subject picker in the header).
+- Run agent classification and explanations per subject (see the README) and review a sample of each. The Biology chapters are groups of consecutive outcomes, so check borderline questions against `syllabus/h2-biology.json`.
+- Decide what to do with papers sat under the old syllabi (9729 and 9744, last examined in 2026). `oldCodes` in the subject config only skips the pre-2017 syllabi (9647, 9648, 9646). Older 9729/9744 papers do not match the revised topic lists; keep to 2026 prelims unless the taxonomy is extended.
+- Check the Grail subject names for Chemistry and Biology (`selectEntries` matches `H2 Chemistry` / `H2 Biology`) before running `grail-select --subject`.
+- Per-subject question-type guidance and exam pace were set from the syllabus papers (30 MCQs in 1 hour, 2 minutes each) and should be tuned once real data exists.
 ## Scaling the Grail bank
 
 - Use `pipeline/src/grail.ts` to refresh the wrapper index conditionally and select Paper 1 candidates. Keep `grail-fetch` user-run because `document.grail.moe` blocks named AI crawlers. Use `grail-status` to identify Drive-only PDFs and download them manually to `pipeline/cache/grail/manual/<fileId>.pdf`.

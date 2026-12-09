@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useBank, useUserData } from "@/lib/hooks";
 import { Empty, Segmented, Skeleton, pct } from "@/components/ui/controls";
-import { SECTIONS, topicName } from "@/subjects/topics";
+import { chapterOrder, topicName } from "@/subjects/topics";
+import { useSubjectId } from "@/subjects/current";
 import { schoolName } from "@/subjects/schools";
 import { isDue } from "@/lib/quiz/srs";
 
@@ -11,6 +12,7 @@ type Tab = "due" | "wrong" | "shaky" | "saved";
 
 /** Mistake book: everything you got wrong, guessed or saved, grouped by chapter, with SM-2 review queue on top. */
 export function MistakesClient() {
+  const subjectId = useSubjectId();
   const { index, error } = useBank();
   const { data, error: localError } = useUserData();
   const [tab, setTab] = useState<Tab>("due");
@@ -38,9 +40,9 @@ export function MistakesClient() {
       const label = [schoolName(q.schools[0] ?? "Unknown school"), q.years[0], n ? `Q${Number(n)}` : null].filter(Boolean).join(" ");
       m.get(k)!.push({ id, label, wrong: s?.wrong ?? 0, seen: s?.seen ?? 0, last: lastAttempt.get(id)?.correct, due: srs.get(id)?.due });
     }
-    const order = SECTIONS.flatMap((s) => s.topicIds);
+    const order = chapterOrder(subjectId);
     return [...m.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-  }, [index, data, tab]);
+  }, [index, data, tab, subjectId]);
 
   if (error || localError) return <p role="alert">{localError || "Couldn’t load the question bank. Reconnect and try again."}</p>;
   if (!groups || !data) return <Skeleton lines={5} />;

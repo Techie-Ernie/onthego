@@ -5,9 +5,8 @@ import type { Attempt, Quiz, QuizAnswer, QuizConfig, SrsCard } from "@/lib/store
 import { candidatePool, effectiveLength, pickQuestions } from "./build";
 import { entersDeck, gradeAttempt, newCard, review } from "./srs";
 import type { UserData } from "@/lib/hooks";
-import { activeSubject } from "@/subjects";
-
-export const PACE_MS = activeSubject.mcqPaper.minutesPerQuestion * 60_000;
+import { paceMs, subjectConfig } from "@/subjects";
+import type { SubjectId } from "@/lib/types";
 
 export function blankAnswer(): QuizAnswer {
   return { chosen: null, guessed: false, unsure: false, flagged: false, timeMs: 0 };
@@ -19,7 +18,8 @@ export function poolFor(index: BankIndex, config: QuizConfig, user: UserData | n
 
 export async function createQuiz(index: BankIndex, config: QuizConfig, user: UserData | null): Promise<Quiz | null> {
   const pool = poolFor(index, config, user);
-  const n = config.ids?.length ? config.ids.length : effectiveLength(config, activeSubject.mcqPaper.minutesPerQuestion);
+  const pace = paceMs(config.subject);
+  const n = config.ids?.length ? config.ids.length : effectiveLength(config, subjectConfig(config.subject).mcqPaper.minutesPerQuestion);
   let qids = pickQuestions(pool, n, user?.stats ?? {}, Math.random, !!config.ids?.length);
   if (config.ids?.length) {
     const order = new Map(config.ids.map((id, i) => [id, i]));
@@ -28,7 +28,7 @@ export async function createQuiz(index: BankIndex, config: QuizConfig, user: Use
   if (!qids.length) return null;
   const now = Date.now();
   const timeLimitMs =
-    config.timer === "overall" ? (config.minutes ? config.minutes * 60_000 : Math.round(qids.length * PACE_MS)) : undefined;
+    config.timer === "overall" ? (config.minutes ? config.minutes * 60_000 : Math.round(qids.length * pace)) : undefined;
   const quiz: Quiz = {
     id: newId(),
     createdAt: now,
@@ -108,7 +108,7 @@ async function persistFinishedQuiz(quiz: Quiz, questions: Question[]): Promise<Q
     const existing = cards.get(a.qid);
     if (!existing && !entersDeck(a)) continue; // only missed/guessed/unsure questions enter the deck
     const base = existing ?? ({ ...newCard(a.qid, now), updatedAt: now, deviceId: "" } as SrsCard);
-    updates.push(review(base, gradeAttempt(a, PACE_MS), now));
+    updates.push(review(base, gradeAttempt(a, paceMs(quiz.config.subject)), now));
   }
   await s.putSrs(updates);
 
@@ -142,8 +142,8 @@ export function setAnswer(quiz: Quiz, qid: string, patch: Partial<QuizAnswer>): 
   return { ...quiz, answers: { ...quiz.answers, [qid]: { ...(quiz.answers[qid] ?? blankAnswer()), ...patch } } };
 }
 
-export const DEFAULT_CONFIG: QuizConfig = {
-  subject: activeSubject.id,
+export const defaultConfig = (subject: SubjectId): QuizConfig => ({
+  subject,
   chapters: [],
   types: [],
   difficulty: [1, 5],
@@ -155,6 +155,6 @@ export const DEFAULT_CONFIG: QuizConfig = {
   timer: "off",
   examPace: false,
   feedback: "immediate",
-};
+});
 
 export type { OptionLabel };

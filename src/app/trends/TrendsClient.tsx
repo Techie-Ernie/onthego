@@ -4,10 +4,12 @@ import Link from "next/link";
 import { Empty, Section, Skeleton, Stat, pct } from "@/components/ui/controls";
 import { useBank } from "@/lib/hooks";
 import type { QuestionIndexEntry } from "@/lib/types";
-import { activeSubject } from "@/subjects";
-import { SECTIONS, TOPIC_BY_ID, topicName } from "@/subjects/topics";
+import { SUBJECT_IDS } from "@/subjects";
+import { useSubject } from "@/subjects/current";
+import { sectionsFor, TOPIC_BY_ID, topicName } from "@/subjects/topics";
 
-const sectionNames = new Map(SECTIONS.flatMap(({ name, topicIds }) => topicIds.map((id) => [id, name] as const)));
+// topic ids are unique across subjects, so one lookup serves whichever subject is shown
+const sectionNames = new Map(SUBJECT_IDS.flatMap((s) => sectionsFor(s).flatMap(({ name, topicIds }) => topicIds.map((id) => [id, name] as const))));
 const numberStyle = "shrink-0 font-mono tabular-nums";
 
 function increment<K>(counts: Map<K, number>, key: K) {
@@ -90,6 +92,7 @@ function Distribution({ rows, total }: { rows: { label: string; count: number }[
 }
 
 export function TrendsClient() {
+  const activeSubject = useSubject();
   const { index, error } = useBank();
   const stats = index && summarise(index.questions);
   const topChapters = stats?.chapters.slice(0, 6) ?? [];

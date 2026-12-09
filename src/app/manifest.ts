@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "onthego — H2 Physics MCQ practice",
+    name: "onthego — H2 Science MCQ practice",
     short_name: "onthego",
-    description: "Short, targeted H2 Physics MCQ quizzes from real JC prelim papers. Works offline.",
+    description: "Short, targeted H2 Physics, Chemistry and Biology MCQ quizzes from real JC prelim papers. Works offline.",
     start_url: "/",
     scope: "/",
     display: "standalone",

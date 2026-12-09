@@ -1,5 +1,6 @@
 /**
  * onthego pipeline CLI
+ * Every command takes `--subject physics|chemistry|biology` (default physics; or set ONTHEGO_SUBJECT).
  *   npm run pipeline -- ingest [--force] [--only SCHOOL]   discover + pair + extract local papers
  *   npm run pipeline -- build                              merge → data/bank, public/q-assets, data/ingest-report.json
  *   npm run pipeline -- all                                ingest + build
@@ -8,7 +9,7 @@ import { discoverLocal } from "./discover";
 import { pairPapers } from "./pair";
 import { extractPaper } from "./extract";
 import { build } from "./build";
-import { LOCAL_PAPERS } from "./paths";
+import { LOCAL_PAPERS, SUBJECT, SUBJECT_CONFIG } from "./paths";
 import { prepareBatches, importResults } from "./agent-batches";
 import { prepareKeyBatches } from "./agent-keys";
 import { grailIndex, grailSelect, grailFetch, grailStatus, grailPaperFiles } from "./grail";
@@ -29,18 +30,19 @@ async function ingest() {
   const files = [...localFiles, ...grailFiles.filter((f) => !localKeys.has(`${f.school}|${f.year}|${f.exam}`))];
   if (grailFiles.length) console.log(`grail: ${grailFiles.length} downloaded files (${grailFiles.length - files.length + localFiles.length} skipped: same sitting exists locally)`);
   const { pairs, problems } = pairPapers(files);
-  console.log(`discovered ${files.length} Paper 1 files (${skipped.length} other files skipped), ${pairs.length} papers`);
+  console.log(`${SUBJECT_CONFIG.name}: discovered ${files.length} Paper 1 files (${skipped.length} other files skipped), ${pairs.length} papers`);
   for (const pr of problems) console.log(`  pairing: ${pr.key} ${pr.problem} ${pr.files.join(", ")}`);
   const only = arg("only");
   for (const p of pairs) {
     if (only && p.school !== only.toUpperCase()) continue;
     // cover check: right syllabus and really Paper 1 MCQ
     const cover = pdfPagesText(p.qp.abs).slice(0, 2).join("\n");
-    if (/9646\s*\/\s*0?1/.test(cover)) {
-      console.log(`  ${p.key.padEnd(24)} skipped: old 9646 syllabus paper`);
+    const { codes, oldCodes } = SUBJECT_CONFIG.paperHints;
+    if (new RegExp(`(${oldCodes.source})\\s*/\\s*0?1`).test(cover)) {
+      console.log(`  ${p.key.padEnd(24)} skipped: old ${oldCodes.source} syllabus paper`);
       continue;
     }
-    if (p.qp.source === "grail" && !/(9749|9478)\s*\/\s*0?1|paper\s*1|multiple\s*choice/i.test(cover)) {
+    if (p.qp.source === "grail" && !new RegExp(`(${codes.source})\\s*/\\s*0?1|paper\\s*1|multiple\\s*choice`, "i").test(cover)) {
       console.log(`  ${p.key.padEnd(24)} skipped: cover does not look like Paper 1 MCQ`);
       continue;
     }

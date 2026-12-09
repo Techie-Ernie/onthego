@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useBank, useSettings } from "@/lib/hooks";
 import { store } from "@/lib/store/store";
 import type { Report, Settings, UserDataExport } from "@/lib/store/schema";
-import { cachedTopics, downloadTopic, dropTopic } from "@/lib/offline";
+import { cachedTopics, downloadTopic, dropTopic, topicKey } from "@/lib/offline";
 import { Section, Segmented, Skeleton } from "@/components/ui/controls";
 import { topicName } from "@/subjects/topics";
 import { schoolName } from "@/subjects/schools";
-import { activeSubject } from "@/subjects";
+import { useSubject } from "@/subjects/current";
+import { SubjectSwitcher } from "@/components/SubjectSwitcher";
 
 const mb = (b: number) => `${(b / 1e6).toFixed(b < 1e6 ? 2 : 1)} MB`;
 
 export function SettingsClient() {
+  const activeSubject = useSubject();
   const { settings, save, error: settingsError } = useSettings();
   const { index, error: bankError } = useBank();
   const [cached, setCached] = useState<Set<string>>(new Set());
@@ -68,7 +70,7 @@ export function SettingsClient() {
     downloads.current.add(shard);
     setProgress((p) => ({ ...p, [shard]: "Starting…" }));
     try {
-      const r = await downloadTopic(shard, (d, t) => setProgress((p) => ({ ...p, [shard]: `${d}/${t}` })));
+      const r = await downloadTopic(shard, (d, t) => setProgress((p) => ({ ...p, [shard]: `${d}/${t}` })), activeSubject.id);
       setProgress((p) => ({ ...p, [shard]: r.failed ? `${r.failed} files failed. Try again.` : "" }));
       setCached(await cachedTopics());
     } catch (e) {
@@ -95,6 +97,11 @@ export function SettingsClient() {
   return (
     <div className="flex flex-col gap-8 pb-24">
       <h1 className="text-[28px] leading-tight">Settings</h1>
+
+      <Section title="Subject">
+        <SubjectSwitcher />
+        <p className="m-0 text-[14px] text-muted measure">Your progress, bookmarks and review cards are kept separately for each subject.</p>
+      </Section>
 
       <Section title="Appearance">
         <Segmented
@@ -142,7 +149,7 @@ export function SettingsClient() {
               .filter((s) => s.count > 0)
               .sort((a, b) => topicName(a.id).localeCompare(topicName(b.id)))
               .map((s) => {
-                const on = cached.has(s.id) && !progress[s.id];
+                const on = cached.has(topicKey(activeSubject.id, s.id)) && !progress[s.id];
                 const p = progress[s.id];
                 return (
                   <li key={s.id} className="flex min-h-14 items-center gap-3 py-2">
@@ -158,7 +165,7 @@ export function SettingsClient() {
                         type="button"
                         className="chip"
                         onClick={async () => {
-                          await dropTopic(s.id);
+                          await dropTopic(s.id, activeSubject.id);
                           setCached(await cachedTopics());
                         }}
                       >

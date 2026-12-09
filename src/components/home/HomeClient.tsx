@@ -7,8 +7,10 @@ import type { Quiz } from "@/lib/store/schema";
 import { Stat, pct } from "@/components/ui/controls";
 import { weakChapters } from "@/lib/quiz/build";
 import { topicName } from "@/subjects/topics";
+import { useSubject } from "@/subjects/current";
 
 export function HomeClient() {
+  const subject = useSubject();
   const { index, error } = useBank();
   const { data, error: localError } = useUserData();
   const [active, setActive] = useState<Quiz | null>(null);
@@ -63,9 +65,9 @@ export function HomeClient() {
             <span className="text-[13px] text-muted">Unseen questions</span>
           </Link>
         )}
-        <Link href="/build?timer=overall&n=30" className="card flex min-h-24 flex-col justify-between p-4">
+        <Link href={`/build?timer=overall&n=${subject.mcqPaper.questions}`} className="card flex min-h-24 flex-col justify-between p-4">
           <span className="text-[17px] font-medium">Full paper</span>
-          <span className="text-[13px] text-muted">30 questions, 45 min timer</span>
+          <span className="text-[13px] text-muted">{subject.mcqPaper.questions} questions, {Math.round(subject.mcqPaper.questions * subject.mcqPaper.minutesPerQuestion)} min timer</span>
         </Link>
       </div>
       <Link href="/build" className="btn btn--primary btn--block">Build your own quiz</Link>
@@ -77,6 +79,11 @@ export function HomeClient() {
       </section>
 
       {(error || localError) && <p role="status" className="m-0 text-muted">{error || localError}</p>}
+      {index && published === 0 && (
+        <p role="status" className="m-0 text-muted">
+          No {subject.name} questions have been added to the bank yet. Run the pipeline for this subject (see the README) to build it.
+        </p>
+      )}
 
       {recent.length > 0 && (
         <section className="flex flex-col gap-2">

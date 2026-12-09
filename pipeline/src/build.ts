@@ -2,13 +2,13 @@
  * Stage 3: merge extracts + classifications + explanations + human overrides → the bank.
  *   data/bank/<subject>/index.json, data/bank/<subject>/<shard>.json
  *   public/q-assets/<subject>/<shard>/<id>-<name>.<hash>.webp
- *   data/ingest-report.json
+ *   data/ingest-report.json (Physics; other subjects: data/ingest-report.<subject>.json)
  * Deterministic: the same inputs give byte-identical outputs.
  */
 import fs from "node:fs";
 import { ambiguityReasons } from "./agent-batches";
 import path from "node:path";
-import { CACHE, DATA, PUBLIC, ROOT } from "./paths";
+import { DATA, PUBLIC, SUBJECT, SUBJECT_CONFIG, reportFile, subjectCache, syllabusFile } from "./paths";
 import type { PaperExtract, RawQuestion } from "./extract";
 import type { CropOut } from "./crops";
 import { clusterDuplicates } from "./dedupe";
@@ -20,12 +20,10 @@ import {
   type ImageRef,
   type Question,
   type QuestionIndexEntry,
-  type SubjectId,
   type Syllabus,
   type OptionLabel,
 } from "../../src/lib/types";
 
-const SUBJECT: SubjectId = "h2-physics";
 
 export interface Classification {
   chapter: string;
@@ -68,7 +66,7 @@ export const classificationsFile = path.join(DATA, "classifications", `${SUBJECT
 export const explanationsFile = path.join(DATA, "explanations", `${SUBJECT}.json`);
 
 export function loadExtracts(): PaperExtract[] {
-  const dir = path.join(CACHE, "extract");
+  const dir = subjectCache("extract");
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
@@ -142,7 +140,7 @@ export function build(opts: { write?: boolean } = {}): BuildResult {
   const explanations = readJson<Record<string, Question["explanation"] & { derivedAnswer?: string }>>(explanationsFile, {});
   const ambiguousLog: { id: string; reasons: string[] }[] = [];
   const transcriptions = readJson<Record<string, string>>(path.join(DATA, "transcriptions", `${SUBJECT}.json`), {});
-  const syllabus = readJson<Syllabus | null>(path.join(ROOT, "syllabus", `${SUBJECT}.json`), null);
+  const syllabus = readJson<Syllabus | null>(syllabusFile(), null);
   const topicIds = new Set(syllabus?.topics.map((t) => t.id) ?? []);
 
   const all: { q: Question; crops: Map<string, CropOut>; raw: RawQuestion }[] = [];
@@ -341,7 +339,7 @@ export function build(opts: { write?: boolean } = {}): BuildResult {
     if (write) fs.writeFileSync(path.join(bankRoot, `${id}.json`), json);
     shardMeta.push({ id, count: qs.length, jsonBytes: Buffer.byteLength(json), assetBytes: shardAssetBytes.get(id) ?? 0 });
   }
-  const builtAt = new Date(Math.max(0, ...extracts.map((e) => fs.statSync(path.join(CACHE, "extract", `${e.slug}.json`)).mtimeMs))).toISOString();
+  const builtAt = new Date(Math.max(0, ...extracts.map((e) => fs.statSync(path.join(subjectCache("extract"), `${e.slug}.json`)).mtimeMs))).toISOString();
   const index: BankIndex = { schemaVersion: BANK_SCHEMA_VERSION, subject: SUBJECT, builtAt, count: questions.length, shards: shardMeta, questions: indexEntries };
   if (write) fs.writeFileSync(path.join(bankRoot, "index.json"), JSON.stringify(index));
 
@@ -360,7 +358,7 @@ export function build(opts: { write?: boolean } = {}): BuildResult {
       keyMethod: e.keyResult.method,
       keyIssues: e.keyResult.issues,
       splitIssues: e.splitIssues,
-      ok: e.questions.length === 30 && Object.keys(e.keyResult.answers).length === 30 && !e.keyResult.issues.length,
+      ok: e.questions.length === SUBJECT_CONFIG.mcqPaper.questions && Object.keys(e.keyResult.answers).length === SUBJECT_CONFIG.mcqPaper.questions && !e.keyResult.issues.length,
     })),
     totals: {
       extracted: allQs.length,
@@ -387,7 +385,7 @@ export function build(opts: { write?: boolean } = {}): BuildResult {
       perShard: Object.fromEntries(shardMeta.map((s) => [s.id, { questions: s.count, jsonBytes: s.jsonBytes, assetBytes: s.assetBytes }])),
     },
   };
-  if (write) fs.writeFileSync(path.join(DATA, "ingest-report.json"), JSON.stringify(report, null, 2));
+  if (write) fs.writeFileSync(reportFile(), JSON.stringify(report, null, 2));
   return { questions, report };
 }
 

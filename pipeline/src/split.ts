@@ -74,7 +74,7 @@ export function bodyLines(pages: PageData[]): Map<number, Line[]> {
     for (const l of p.lines) if (!isBlank(l) && (l.bbox[3] < p.h * 0.12 || l.bbox[1] > p.h * 0.88)) seen.add(norm(l.text));
     for (const s of seen) freq.set(s, (freq.get(s) ?? 0) + 1);
   }
-  const furniture = /turn over|\[turn|^\s*#\s*$|©|blank page|^\s*-?\s*#\s*-?\s*$|9478\/0?1|9749\/0?1/i;
+  const furniture = /turn over|\[turn|^\s*#\s*$|©|blank page|^\s*-?\s*#\s*-?\s*$|9[0-9]{3}\/0?1/i;
   const out = new Map<number, Line[]>();
   for (const p of pages) {
     out.set(

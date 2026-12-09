@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OptionLabel, Question, Syllabus } from "@/lib/types";
 import { QuestionView } from "@/components/question/QuestionView";
+import { SUBJECT_LIST, isSubjectId } from "@/subjects";
+import { setSubjectId, useSubjectId } from "@/subjects/current";
 
 type Override = Record<string, unknown>;
 interface Payload {
@@ -54,6 +56,7 @@ export function pickSample(qs: Question[]): Question[] {
 }
 
 export function ReviewClient() {
+  const subject = useSubjectId();
   const [data, setData] = useState<Payload | null>(null);
   const [view, setView] = useState<View>("sample");
   const [query, setQuery] = useState("");
@@ -63,9 +66,9 @@ export function ReviewClient() {
   const [log, setLog] = useState("");
 
   const load = useCallback(async () => {
-    const r = await fetch("/api/admin/bank", { cache: "no-store" });
+    const r = await fetch(`/api/admin/bank?subject=${subject}`, { cache: "no-store" });
     setData(await r.json());
-  }, []);
+  }, [subject]);
   useEffect(() => {
     load();
   }, [load]);
@@ -87,14 +90,14 @@ export function ReviewClient() {
 
   const patch = async (id: string, p: Override | null) => {
     setBusy(id);
-    await fetch("/api/admin/override", { method: "POST", body: JSON.stringify({ id, patch: p }) });
+    await fetch(`/api/admin/override?subject=${subject}`, { method: "POST", body: JSON.stringify({ id, patch: p }) });
     setDirty(true);
     setData((d) => (d ? { ...d, overrides: { ...d.overrides, [id]: p === null ? {} : { ...(d.overrides[id] ?? {}), ...p } } } : d));
     setBusy(null);
   };
   const rebuild = async () => {
     setBusy("rebuild");
-    const r = await fetch("/api/admin/rebuild", { method: "POST" });
+    const r = await fetch(`/api/admin/rebuild?subject=${subject}`, { method: "POST" });
     const j = await r.json();
     setLog(j.log);
     await load();
@@ -108,6 +111,11 @@ export function ReviewClient() {
         <header className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-b border-line bg-bg px-4 py-3">
           <h1 className="text-[20px]">Review queue</h1>
           <span className="label">dev only · {data ? `${data.questions.length} questions` : "loading"}</span>
+          <select aria-label="Subject" className="chip" value={subject} onChange={(e) => isSubjectId(e.target.value) && setSubjectId(e.target.value)}>
+            {SUBJECT_LIST.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
           <div className="flex flex-wrap gap-2">
             {VIEWS.map((v) => (
               <button key={v.id} type="button" className="chip" aria-pressed={view === v.id} onClick={() => (setView(v.id), setPage(0))}>
@@ -141,7 +149,7 @@ export function ReviewClient() {
         {log && <pre className="max-h-40 overflow-auto rounded-sm border border-line bg-card p-2 text-[12px]">{log}</pre>}
 
         {shown.map((q) => (
-          <ReviewItem key={q.id} q={q} override={data!.overrides[q.id] ?? {}} syllabus={data!.syllabus} busy={busy === q.id} onPatch={(p) => patch(q.id, p)} />
+          <ReviewItem key={q.id} subject={subject} q={q} override={data!.overrides[q.id] ?? {}} syllabus={data!.syllabus} busy={busy === q.id} onPatch={(p) => patch(q.id, p)} />
         ))}
 
         {list.length > PER && (
@@ -158,7 +166,7 @@ export function ReviewClient() {
   );
 }
 
-function ReviewItem({ q, override, syllabus, busy, onPatch }: { q: Question; override: Override; syllabus: Syllabus | null; busy: boolean; onPatch: (p: Override | null) => void }) {
+function ReviewItem({ q, subject, override, syllabus, busy, onPatch }: { q: Question; subject: string; override: Override; syllabus: Syllabus | null; busy: boolean; onPatch: (p: Override | null) => void }) {
   const [editing, setEditing] = useState(false);
   const [stem, setStem] = useState(q.stem);
   const [opts, setOpts] = useState<Record<string, string>>(Object.fromEntries(q.options.map((o) => [o.label, o.text ?? ""])));
@@ -192,7 +200,7 @@ function ReviewItem({ q, override, syllabus, busy, onPatch }: { q: Question; ove
           <span className="label">Original (PDF crop)</span>
           <div className="paper overflow-auto p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/admin/crop?id=${q.id}&name=full`} alt={`Original ${q.id}`} style={{ width: "100%", height: "auto" }} />
+            <img src={`/api/admin/crop?subject=${subject}&id=${q.id}&name=full`} alt={`Original ${q.id}`} style={{ width: "100%", height: "auto" }} />
           </div>
         </section>
         <section aria-label="Student view" className="flex flex-col gap-2">

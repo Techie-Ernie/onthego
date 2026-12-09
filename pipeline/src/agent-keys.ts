@@ -2,21 +2,21 @@
  * Key-based explanation batches: every item carries its paper's worked-solution pages (PNG + text layer),
  * so the subagent rewrites the school's own solution instead of inventing one.
  *   npm run pipeline -- agent-key-batches [--size 20] [--explain-only-first N]
- * Output: data/agent-output/kb-NN.json (imported after batch-*.json, so key explanations win).
+ * Output: data/agent-output/kb-NN.json (imported after batch-*.json, so key explanations win); other subjects use\n * data/agent-output/<subject>/ and pipeline/cache/<subject>/agent-kb/.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import sharp from "sharp";
-import { CACHE, DATA, LOCAL_PAPERS } from "./paths";
+import { LOCAL_PAPERS, SUBJECT, agentOutDir, bankDir, subjectCache, syllabusFile } from "./paths";
 import { loadExtracts, readJson, classificationsFile, explanationsFile } from "./build";
 import { discoverLocal } from "./discover";
 import { grailPaperFiles } from "./grail";
 import { pdfPagesText, solutionsStartPage } from "./keys";
 import type { Question } from "../../src/lib/types";
 
-const DIR = path.join(CACHE, "agent-kb");
-const OUT = path.join(DATA, "agent-output");
+const DIR = subjectCache("agent-kb");
+const OUT = agentOutDir();
 
 function keyAssets(slug: string, pdf: string, embedded: boolean) {
   const dir = path.join(DIR, "keys", slug);
@@ -42,7 +42,7 @@ function pageHint(pages: string[], n: number, from: number): number[] {
 
 export async function prepareKeyBatches(size = 20, explainOnlyFirst = 0, opts: { prefix?: string; onlyMissing?: boolean } = {}) {
   const prefix = opts.prefix ?? "kb";
-  const bank = path.join(DATA, "bank", "h2-physics");
+  const bank = bankDir();
   let qs: Question[] = fs
     .readdirSync(bank)
     .filter((f) => f !== "index.json")
@@ -91,7 +91,7 @@ export async function prepareKeyBatches(size = 20, explainOnlyFirst = 0, opts: {
         keyPageHint: k ? pageHint(k.pages, r.provenance.questionNumber, k.from) : [],
       });
     }
-    fs.writeFileSync(path.join(dir, "batch.json"), JSON.stringify({ batch: name, output: path.join(OUT, `${name}.json`), items }, null, 1));
+    fs.writeFileSync(path.join(dir, "batch.json"), JSON.stringify({ batch: name, subject: SUBJECT, syllabus: syllabusFile(), output: path.join(OUT, `${name}.json`), items }, null, 1));
     batches.push(name);
   }
   fs.mkdirSync(OUT, { recursive: true });

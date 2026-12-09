@@ -1,4 +1,6 @@
 import katex from "katex";
+// adds \ce{...} and \pu{...} so Chemistry formulae, equations and units render properly
+import "katex/contrib/mhchem";
 import { Fragment, useMemo } from "react";
 
 /** Split text on unescaped $…$ into plain and math segments. "\$" is a literal dollar. */

@@ -1,22 +1,22 @@
 /**
  * Phase 5 without an API key: prepare batches for Claude Code subagents.
  *   npm run pipeline -- agent-batches [--size 20] [--only-missing]
- * Writes pipeline/cache/agent/batch-NN/{batch.json, <id>.png} and expects results in data/agent-output/batch-NN.json.
+ * Writes pipeline/cache/agent/batch-NN/{batch.json, <id>.png} and expects results in data/agent-output/batch-NN.json
+ * (for subjects other than Physics: pipeline/cache/<subject>/agent/ and data/agent-output/<subject>/).
  * `npm run pipeline -- agent-import` validates and merges results into data/classifications + data/explanations.
  */
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { CACHE, DATA, ROOT } from "./paths";
+import { DATA, SUBJECT, SUBJECT_CONFIG, agentOutDir, bankDir, subjectCache, syllabusFile } from "./paths";
 import { loadExtracts, readJson, classificationsFile, explanationsFile, type Classification } from "./build";
 import type { Question, Syllabus } from "../../src/lib/types";
-import { H2_PHYSICS_TYPES } from "../../src/subjects/index";
 
-export const AGENT_DIR = path.join(CACHE, "agent");
-export const AGENT_OUT = path.join(DATA, "agent-output");
+export const AGENT_DIR = subjectCache("agent");
+export const AGENT_OUT = agentOutDir();
 
 export async function prepareBatches(size = 20, onlyMissing = true) {
-  const bank = path.join(DATA, "bank", "h2-physics");
+  const bank = bankDir();
   const qs: Question[] = fs
     .readdirSync(bank)
     .filter((f) => f !== "index.json")
@@ -47,7 +47,7 @@ export async function prepareBatches(size = 20, onlyMissing = true) {
         extractedText: q.stemText.slice(0, 1500),
       });
     }
-    fs.writeFileSync(path.join(dir, "batch.json"), JSON.stringify({ batch: name, output: path.join(AGENT_OUT, `${name}.json`), items }, null, 1));
+    fs.writeFileSync(path.join(dir, "batch.json"), JSON.stringify({ batch: name, subject: SUBJECT, syllabus: syllabusFile(), output: path.join(AGENT_OUT, `${name}.json`), items }, null, 1));
     batches.push(name);
   }
   fs.mkdirSync(AGENT_OUT, { recursive: true });
@@ -104,13 +104,13 @@ export function ambiguityReasons(): Record<string, string[]> {
 }
 
 export function importResults(model = "claude-opus-5-5 via Claude Code") {
-  const syllabus = JSON.parse(fs.readFileSync(path.join(ROOT, "syllabus/h2-physics.json"), "utf8")) as Syllabus;
+  const syllabus = JSON.parse(fs.readFileSync(syllabusFile(), "utf8")) as Syllabus;
   const topics = new Set(syllabus.topics.map((t) => t.id));
   const outcomes = new Set(syllabus.topics.flatMap((t) => t.outcomes.map((o) => o.id)));
-  const types = new Set(H2_PHYSICS_TYPES.map((t) => t.id));
+  const types = new Set(SUBJECT_CONFIG.questionTypes.map((t) => t.id));
   const cls = readJson<Record<string, Classification>>(classificationsFile, {});
   const exp = readJson<Record<string, unknown>>(explanationsFile, {});
-  const transcriptionsFile = path.join(DATA, "transcriptions", "h2-physics.json");
+  const transcriptionsFile = path.join(DATA, "transcriptions", `${SUBJECT}.json`);
   const tr = readJson<Record<string, string>>(transcriptionsFile, {});
   const problems: string[] = [];
   let n = 0;
